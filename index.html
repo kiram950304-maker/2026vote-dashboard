@@ -8,113 +8,117 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
     <style>
-        body { background-color: #f8f9fa; font-family: 'Noto Sans KR', sans-serif; }
-        .card { border: none; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; }
-        .header-title { color: #2c3e50; font-weight: bold; margin-top: 20px; margin-bottom: 10px; }
-        .refresh-btn { position: fixed; bottom: 20px; right: 20px; z-index: 1000; }
-        .vote-number { font-size: 2rem; font-weight: bold; color: #0d6efd; }
+        body { background-color: #f0f2f5; font-family: 'Pretendard', 'Malgun Gothic', sans-serif; }
+        .header-title { color: #1a1a1a; font-weight: 800; margin: 30px 0; letter-spacing: -1px; }
+        .card { border: none; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); overflow: hidden; }
+        .card-header { background-color: #fff; border-bottom: 1px solid #eee; font-weight: bold; font-size: 1.2rem; }
+        .vote-count { font-size: 2.5rem; font-weight: 900; color: #333; }
+        .vote-percent { font-size: 1.1rem; color: #666; font-weight: 500; }
+        .badge-rank { font-size: 0.9rem; padding: 5px 10px; border-radius: 20px; background: #eee; color: #555; }
+        .rank-1 { background-color: #e3f2fd; color: #0d6efd; border: 1px solid #bbdefb; } 
+        .refresh-btn { position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px; border-radius: 50%; font-size: 24px; box-shadow: 0 4px 15px rgba(0,123,255,0.4); z-index: 999; }
     </style>
 </head>
 <body>
 
-<div class="container py-4">
-    <h1 class="text-center header-title">🏫 2026학년도 학생자치회 선거 개표 현황</h1>
-    <p class="text-center text-muted" id="update-time">데이터 불러오는 중...</p>
-    <hr>
-
-    <div class="row text-center mb-4">
+<div class="container pb-5">
+    <h1 class="text-center header-title">🏫 2026 학생자치회 선거 개표 현황</h1>
+    <p class="text-center text-muted mb-4" id="update-time">데이터 수신 중...</p>
+    
+    <div class="row justify-content-center mb-5">
         <div class="col-md-4">
-            <div class="card p-3">
-                <h5>총 투표수</h5>
-                <div class="vote-number" id="total-votes">-</div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card p-3">
-                <h5>회장 선거 1위</h5>
-                <div class="vote-number text-success" id="p-leader">-</div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card p-3">
-                <h5>부회장 선거 1위</h5>
-                <div class="vote-number text-warning" id="vp-leader">-</div>
+            <div class="card text-center p-3 border-primary border-2">
+                <h5 class="text-primary mb-0">총 투표 참여</h5>
+                <div class="vote-count text-primary" id="total-votes">-</div>
+                <small class="text-muted">실시간 집계 중</small>
             </div>
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-md-6">
-            <div class="card p-3">
-                <h4 class="text-center">👑 회장 후보 득표</h4>
+    <div class="card mb-5">
+        <div class="card-header">👑 회장 선거 결과</div>
+        <div class="card-body">
+            <div class="row" id="president-cards">
+                </div>
+            <div class="mt-4" style="height: 300px;">
                 <canvas id="pChart"></canvas>
             </div>
         </div>
-        <div class="col-md-6">
-            <div class="card p-3">
-                <h4 class="text-center">🎖️ 부회장 후보 득표</h4>
+    </div>
+
+    <div class="card mb-5">
+        <div class="card-header">🎖️ 부회장 선거 결과</div>
+        <div class="card-body">
+            <div class="row" id="vp-cards">
+                </div>
+            <div class="mt-4" style="height: 300px;">
                 <canvas id="vpChart"></canvas>
             </div>
         </div>
     </div>
 </div>
 
-<button class="btn btn-primary rounded-circle p-3 refresh-btn shadow" onclick="location.reload()">
-    🔄
-</button>
+<button class="btn btn-primary refresh-btn" onclick="location.reload()">↻</button>
 
 <script>
     // ==========================================================================
-    // [수정할 곳] 아래 따옴표 안에 구글시트 CSV 링크를 넣어주세요.
+    // [수정] 아래 주소를 선생님의 구글시트 CSV 링크로 바꿔주세요!
     // ==========================================================================
-    const sheetUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRnDpoyx5UV-jlLi7o8n7lklCuh9GowYXJONcfNNMcMVNsH3t4l4LOZOy7rhVuxpW5FMG4LWMNip7M2/pub?output=csv"; 
+    const sheetUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRnDpoyx5UV-jlLi7o8n7lklCuh9GowYXJONcfNNMcMVNsH3t4l4LOZOy7rhVuxpW5FMG4LWMNip7M2/pubhtml"; 
 
     function loadData() {
         Papa.parse(sheetUrl, {
             download: true,
             header: false,
             complete: function(results) {
-                const data = results.data;
-                processData(data);
+                processData(results.data);
             },
             error: function(err) {
-                alert("데이터 로드 실패: 링크를 확인해주세요.");
+                document.getElementById('update-time').innerText = "데이터 로딩 실패";
             }
         });
     }
 
     function processData(raw) {
-        // 데이터가 없는 경우 방지
         if (!raw || raw.length < 5) return;
 
-        // 1. 후보자 이름 추출 (3행 = index 2)
-        // 회장: C, D, E, F열 (index 2,3,4,5) / 부회장: L, M, N, O열 (index 11,12,13,14)
-        const pNames = [raw[2][2], raw[2][3], raw[2][4], raw[2][5]];
-        const vpNames = [raw[2][11], raw[2][12], raw[2][13], raw[2][14]];
+        // 1. 이름 가져오기 (3행 = index 2)
+        // 만약 이름이 비어있으면 '기호N'으로 표시
+        const pNames = [
+            raw[2][2] || "기호1", 
+            raw[2][3] || "기호2", 
+            raw[2][4] || "기호3", 
+            raw[2][5] || "기호4"
+        ];
+        const vpNames = [
+            raw[2][11] || "기호1", 
+            raw[2][12] || "기호2", 
+            raw[2][13] || "기호3", 
+            raw[2][14] || "기호4"
+        ];
 
-        // 2. 득표수 집계 (5행부터 끝까지)
+        // 2. 투표수 집계
         let pVotes = [0, 0, 0, 0];
         let vpVotes = [0, 0, 0, 0];
         let totalCount = 0;
 
         for (let i = 4; i < raw.length; i++) {
             const row = raw[i];
-            // 반 정보(A열)가 있는 행만 계산
-            if (row[0]) {
-                // 회장 득표 합산
+            // 날짜/반 정보(A열)가 있는 행만 계산 (합계행 제외)
+            if (row[0] && row[0] !== "합계" && row[0] !== "득표율") {
+                totalCount += Number(row[1]) || 0;
+                
+                // 회장 득표
                 pVotes[0] += Number(row[2]) || 0;
                 pVotes[1] += Number(row[3]) || 0;
                 pVotes[2] += Number(row[4]) || 0;
                 pVotes[3] += Number(row[5]) || 0;
 
-                // 부회장 득표 합산
+                // 부회장 득표
                 vpVotes[0] += Number(row[11]) || 0;
                 vpVotes[1] += Number(row[12]) || 0;
                 vpVotes[2] += Number(row[13]) || 0;
                 vpVotes[3] += Number(row[14]) || 0;
-
-                // 총 투표수 (B열 합산)
-                totalCount += Number(row[1]) || 0;
             }
         }
 
@@ -122,26 +126,58 @@
     }
 
     function updateUI(pNames, vpNames, pVotes, vpVotes, totalCount) {
-        // 상단 요약 정보 업데이트
-        document.getElementById('total-votes').innerText = totalCount + "명";
-        
-        // 1위 찾기
-        const pMaxIndex = pVotes.indexOf(Math.max(...pVotes));
-        document.getElementById('p-leader').innerText = pNames[pMaxIndex];
-
-        const vpMaxIndex = vpVotes.indexOf(Math.max(...vpVotes));
-        document.getElementById('vp-leader').innerText = vpNames[vpMaxIndex];
-
-        // 업데이트 시간 표시
+        // 시간 업데이트
         const now = new Date();
-        document.getElementById('update-time').innerText = "최종 집계: " + now.toLocaleTimeString();
+        document.getElementById('update-time').innerText = "최종 업데이트: " + now.toLocaleTimeString();
+        document.getElementById('total-votes').innerText = totalCount.toLocaleString() + "명";
 
-        // 차트 그리기
-        renderChart('pChart', pNames, pVotes, 'rgba(54, 162, 235, 0.6)');
-        renderChart('vpChart', vpNames, vpVotes, 'rgba(255, 159, 64, 0.6)');
+        // 회장 UI 업데이트
+        createCandidateCards('president-cards', pNames, pVotes, totalCount);
+        renderChart('pChart', pNames, pVotes, 'rgba(54, 162, 235, 0.7)');
+
+        // 부회장 UI 업데이트
+        createCandidateCards('vp-cards', vpNames, vpVotes, totalCount);
+        renderChart('vpChart', vpNames, vpVotes, 'rgba(255, 159, 64, 0.7)');
+    }
+
+    function createCandidateCards(elementId, names, votes, total) {
+        const container = document.getElementById(elementId);
+        container.innerHTML = ""; // 초기화
+        
+        // 득표순으로 정렬하기 위한 배열 생성
+        let sortedData = names.map((name, i) => {
+            return { name: name, vote: votes[i], idx: i };
+        });
+        
+        // 득표수 많은 순서로 정렬 (1등을 찾기 위해)
+        let maxVote = Math.max(...votes);
+
+        sortedData.forEach((item, index) => {
+            // 퍼센트 계산
+            let percent = total > 0 ? ((item.vote / total) * 100).toFixed(1) : 0;
+            let isLeader = (item.vote === maxVote && item.vote > 0);
+            
+            let html = `
+                <div class="col-6 col-md-3 mb-3">
+                    <div class="card h-100 text-center p-3 ${isLeader ? 'border-primary bg-light' : ''}">
+                        <div class="badge-rank mb-2 ${isLeader ? 'rank-1' : ''}">기호 ${item.idx + 1}번</div>
+                        <h5 class="mb-1 fw-bold">${item.name}</h5>
+                        <div class="vote-count ${isLeader ? 'text-primary' : ''}">${item.vote}</div>
+                        <div class="vote-percent">${percent}%</div>
+                    </div>
+                </div>
+            `;
+            container.innerHTML += html;
+        });
     }
 
     function renderChart(canvasId, labels, data, color) {
+        // 기존 차트가 있으면 삭제 (중복 방지)
+        let chartStatus = Chart.getChart(canvasId);
+        if (chartStatus != undefined) {
+            chartStatus.destroy();
+        }
+
         new Chart(document.getElementById(canvasId), {
             type: 'bar',
             data: {
@@ -150,20 +186,24 @@
                     label: '득표수',
                     data: data,
                     backgroundColor: color,
-                    borderColor: color.replace('0.6', '1'),
-                    borderWidth: 1
+                    borderRadius: 5,
+                    barPercentage: 0.6
                 }]
             },
             options: {
                 responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
                 scales: {
-                    y: { beginAtZero: true }
+                    y: { beginAtZero: true, grid: { display: true, drawBorder: false } },
+                    x: { grid: { display: false } }
                 }
             }
         });
     }
 
-    // 실행
     loadData();
 </script>
 </body>
